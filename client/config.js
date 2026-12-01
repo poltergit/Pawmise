@@ -1,1 +1,3 @@
-window.PAWMISE_API = "http://localhost:8787"; // set to your deployed API URL before deploying
+window.PAWMISE_API = window.location.hostname === "localhost"
+  ? "http://localhost:8787"
+  : "https://pawmise-1.onrender.com";
