@@ -2,7 +2,7 @@ const express=require('express'),cors=require('cors'),helmet=require('helmet'),r
 const{router:auth,guard}=require('./auth'),app=express(),API=['/api/v1','/api']; // /api stays as an alias so phones holding an older cached app keep working
 app.set('trust proxy',1);
 const smallJson=express.json({limit:'10kb'}),capsuleJson=express.json({limit:'400kb'});
-app.use(helmet(),(q,s,n)=>((q.method==='POST'&&/^\/api\/(?:v1\/)?capsules\/?$/.test(q.path))?capsuleJson:smallJson)(q,s,n),cors({origin:(process.env.ALLOWED_ORIGIN||'').split(',').map(s=>s.trim()),allowedHeaders:['content-type','authorization']}));
+app.use(helmet(),(q,s,n)=>(((q.method==='POST'&&/^\/api\/(?:v1\/)?capsules\/?$/.test(q.path))||(q.method==='PATCH'&&/^\/api\/(?:v1\/)?capsules\/[^/]+\/?$/.test(q.path)))?capsuleJson:smallJson)(q,s,n),cors({origin:(process.env.ALLOWED_ORIGIN||'').split(',').map(s=>s.trim()),allowedHeaders:['content-type','authorization']}));
 app.get(['/health','/api/v1/health'],(q,s)=>s.json({ok:true,db:mongoose.connection.readyState===1})); // for uptime pings; no login, no data
 app.use(API,rate({windowMs:6e4,limit:60}));
 app.use(API.map(p=>p+'/auth'),auth);

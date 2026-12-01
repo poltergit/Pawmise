@@ -74,7 +74,8 @@ const MOODS=['calm','happy','tired','stressed','low'];
 const moodView=(mo,d)=>{const m=mo&&mo.day===d?mo.m||[]:[],set=[0,1].map(i=>!!(m[i]&&m[i].set)),rev=set[0]&&set[1];return{set,rev,m:rev?m.map(x=>({v:x.v,note:x.note||''})):[]}};
 // locked text is only ever sent to the person who wrote it
 const capsulesView=(list,d,me)=>(list||[]).map(x=>{const open=x.date<=d,visible=open||x.from===me;return{id:String(x._id),from:x.from,date:x.date,open,days:open?0:daysBetween(d,x.date),text:visible?x.text:null,image:visible&&!!(x.hasImage||x.image)}}).sort((a,b)=>a.open-b.open||a.days-b.days);
-Object.assign(module.exports,{MOODS,moodView,capsulesView});
+const capsuleMutable=(x,slot,today)=>!!(x&&x.from===slot&&x.date>today);
+Object.assign(module.exports,{MOODS,moodView,capsulesView,capsuleMutable});
 
 // consent-based erase: an open request is valid for 7 days
 const eraseOpen=(e,now=Date.now())=>!!(e&&e.by!=null&&e.at&&now-new Date(e.at)<7*864e5);

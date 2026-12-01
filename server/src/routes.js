@@ -1,7 +1,7 @@
 const router=require('express').Router(),rate=require('express-rate-limit');
 const{Couple,User,RegistrationCount,Task,Question,Coupon,Redemption,Feedback}=require('./models'),{generateQuestion}=require('./ai'),push=require('./push');
 const{parseCapsuleImage,imageDataUrl}=require('./capsule-image');
-const{als,curTz,validTz,day,yd,thr,expOf,inviteCode,normCode,COSMETICS,canWear,daysBetween,okDate,weekKey,goalOf,datesOf,GOAL_BONUS,achievementsOf,pickCat,MOODS,moodView,capsulesView,eraseOpen,inSeason,eventOf,branchOf,NOTIFY_TYPES,PACKS}=require('./logic');
+const{als,curTz,validTz,day,yd,thr,expOf,inviteCode,normCode,COSMETICS,canWear,daysBetween,okDate,weekKey,goalOf,datesOf,GOAL_BONUS,achievementsOf,pickCat,MOODS,moodView,capsulesView,capsuleMutable,eraseOpen,inSeason,eventOf,branchOf,NOTIFY_TYPES,PACKS}=require('./logic');
 const aiLimit=rate({windowMs:36e5,limit:10,keyGenerator:q=>String(q.cid)}); // shared by skip + next: caps AI spend per couple
 const inviteLimit=rate({windowMs:36e5,limit:5,keyGenerator:q=>String(q.user._id)});
 const OFF=(process.env.FLAGS_OFF||'').split(',').map(x=>x.trim()).filter(Boolean); // feature flags: FLAGS_OFF=capsules,mood,bucket
@@ -59,7 +59,7 @@ async function state(q){
     names:o.names,streak:o.streak,
     tasks:tasks.map(t=>({id:t.id,label:t.label,exp:t.exp,custom:t.custom,done:t.doneDay===d,by:t.doneBy})),
     // answers are only sent once revealed: the blind reveal is enforced server-side
-    q:{prompt:qq.prompt,cat:qq.cat||'deep',rate:qq.ratings||[0,0],canSkip:!qq.revealed&&qq.answers.every(a=>!a.sealed),l:qq.answers.map(a=>!!a.sealed),rev:qq.revealed,s:qq.revealed?qq.answers.map(a=>a.text):['',''],
+    q:{id:String(qq._id),prompt:qq.prompt,cat:qq.cat||'deep',rate:qq.ratings||[0,0],canSkip:!qq.revealed&&qq.answers.every(a=>!a.sealed),l:qq.answers.map(a=>!!a.sealed),rev:qq.revealed,s:qq.revealed?qq.answers.map(a=>a.text):['',''],
       g:qq.revealed?qq.answers.map(a=>a.guess||''):['',''],v:qq.revealed?qq.answers.map(a=>a.verdict==null?-1:a.verdict):[-1,-1]}
   };
 }
@@ -235,12 +235,36 @@ router.post('/capsules',gate('capsules'),w(async(q,s)=>{
   if(!saved.modifiedCount)return s.status(409).json({error:'20 notes is plenty'});
   send(q,s);
 }));
+router.patch('/capsules/:id',gate('capsules'),w(async(q,s)=>{
+  const text=String(q.body.text||'').trim().slice(0,500),date=q.body.date,t=day(),hasImage=Object.prototype.hasOwnProperty.call(q.body,'image');
+  const photo=q.body.image==null?null:parseCapsuleImage(q.body.image);
+  if(hasImage&&q.body.image!==null&&photo===false)return s.status(400).json({error:'photo must be a JPEG, PNG or WebP under 250 KB'});
+  if(!okDate(date)||date<=t||+date.slice(0,4)-+t.slice(0,4)>5)return s.status(400).json({error:'pick a future date within 5 years'});
+  const coupleDoc=await Couple.findOne({_id:q.cid,capsules:{$elemMatch:{_id:q.params.id,from:q.slot,date:{$gt:t}}}}).select('capsules');
+  const capsule=coupleDoc&&coupleDoc.capsules.find(x=>String(x._id)===q.params.id);
+  if(!capsuleMutable(capsule,q.slot,t))return s.status(409).json({error:'only your unopened capsules can be edited'});
+  const retainsImage=!hasImage&&(capsule.hasImage||!!capsule.image),nextHasImage=hasImage?!!photo:!!retainsImage;
+  if(!text&&!nextHasImage)return s.status(400).json({error:'write a note or keep a photo'});
+  const update={'capsules.$.text':text,'capsules.$.date':date};
+  if(hasImage){
+    update['capsules.$.image']=photo?photo.buffer:null;
+    update['capsules.$.imageType']=photo?photo.mime:null;
+    update['capsules.$.hasImage']=!!photo;
+  }
+  const saved=await Couple.updateOne({_id:q.cid,capsules:{$elemMatch:{_id:q.params.id,from:q.slot,date:{$gt:t}}}},{$set:update});
+  if(!saved.matchedCount)return s.status(409).json({error:'only your unopened capsules can be edited'});
+  send(q,s);
+}));
 router.get('/capsules/:id/image',w(async(q,s)=>{
   const c=await Couple.findById(q.cid).select('capsules'),cap=(c&&c.capsules||[]).find(x=>String(x._id)===q.params.id);
   if(!cap||!cap.image||!(cap.date<=day()||cap.from===q.slot))return s.sendStatus(404);
   s.set('Cache-Control','private, no-store').set('X-Content-Type-Options','nosniff').type(cap.imageType||'image/jpeg').send(cap.image);
 }));
-router.delete('/capsules/:id',w(async(q,s)=>{await Couple.updateOne({_id:q.cid},{$pull:{capsules:{_id:q.params.id,from:q.slot}}});send(q,s)}));
+router.delete('/capsules/:id',gate('capsules'),w(async(q,s)=>{
+  const t=day(),deleted=await Couple.updateOne({_id:q.cid},{$pull:{capsules:{_id:q.params.id,from:q.slot,date:{$gt:t}}}});
+  if(!deleted.modifiedCount)return s.status(409).json({error:'only your unopened capsules can be deleted'});
+  send(q,s);
+}));
 // ---- erase with consent: either partner asks, the other agrees; alone, you can erase right away
 router.post('/erase/request',w(async(q,s)=>{
   if(await User.countDocuments({coupleId:q.cid})<2){await eraseCouple(q.cid);return send(q,s)} // nobody else to consent

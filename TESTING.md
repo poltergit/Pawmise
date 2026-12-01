@@ -9,8 +9,10 @@ Things only you can do (they need real accounts, devices and ears). Tick each; s
 - [ ] Phone A creates an account, sees the pairing card, taps invite: a code appears. Phone B creates an account, enters the code: both show "paired" within ~15s, names are correct.
 - [ ] Reusing the code (third account, or A's old code) fails. A wrong code fails with a clear message.
 - [ ] Blind reveal: A seals an answer + guess. On B, open the network tab: `/state` must NOT contain A's answer or guess. B seals; break the seals: both show; judge a guess; nailed = +10 EXP once.
+- [ ] Answer draft: type an answer and guess, refresh before sealing, and confirm the same phone/slot restores them; clear draft removes both. The other phone/slot must not see the local draft. Sealing still hides the answer from `/state` until reveal.
 - [ ] Mood: A checks in, B sees only "A has checked in"; after B picks, both moods show; +10 EXP once.
 - [ ] Capsule: A writes a note and attaches a photo for tomorrow. B sees "sealed until then"; neither text nor photo is present in `/state` or the image endpoint before opening. The author can see their own photo. After the date, B can load it and it appears in an authorized backup. Also try a photo over the limit and a photo-only capsule.
+- [ ] Capsule editing: before opening, A can edit its text/date or replace/remove its photo and delete it; B cannot edit/delete A's note. Once the opening date arrives, neither edit nor delete is offered and the API refuses changes.
 
 ## 2. Concurrency and money-ish rules
 - [ ] Complete different tasks on both phones at the same second: EXP is the sum of both, streak is +1 not +2.
@@ -26,9 +28,10 @@ Things only you can do (they need real accounts, devices and ears). Tick each; s
 - [ ] Tilt follows the pointer (desktop) or the phone (tap the habitat once to allow motion on iOS). Scroll cards swing in (Chrome/Safari 26+). Reduced-motion setting turns it all off.
 - [ ] Icons: Android install prompt offers Pawmise with the right icon; iPhone home screen icon looks right.
 - [ ] Cards render without overflow at 360px width: goal, dates, bucket list, recap, trophies, mood, question controls, capsules, wardrobe.
+- [ ] Desktop layout uses the companion/pet area beside the active page; the four-item navigation switches Today, Ask, Rewards and Settings, and account actions are in Settings.
 
 ## 5. Sound
-- [ ] Turn sound on in little settings: tick on task, soft pop on boop, rising chime on level-up. Volume comfortable? Off by default after a fresh install.
+- [ ] Turn sound on in Settings: tick on task, soft pop on boop, rising chime on level-up. Volume comfortable? Off by default after a fresh install.
 
 ## 6. Safety flows
 - [ ] Erase: A asks to erase (and leave). B sees the request and can decline (nothing changes) or agree (pet/history/notes gone; A is moved to a fresh solo pet). Request older than 7 days does nothing.
@@ -43,7 +46,7 @@ Things only you can do (they need real accounts, devices and ears). Tick each; s
 - [ ] Branch: reach level 6. The collar color differs by what you did most; dreamers also get firefly-like sparkles. It never changes after it locks in.
 
 ## 8. Sparks
-- [ ] Open the Stash tab: a "trophy bonus" toast appears once for any trophies you already have; the sparks counter rises by 25 each. Reopen: no second payout.
+- [ ] Open the Rewards tab: a "trophy bonus" toast appears once for any trophies you already have; the sparks counter rises by 25 each. Reopen: no second payout.
 - [ ] Hit a weekly goal: +60 EXP and +5 sparks. Buy Tiny wings with enough sparks (and not before): they appear on the 3D pet; Soft aura gives a faint glow. Tapping buy twice charges once.
 
 ## 9. Platform

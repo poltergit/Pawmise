@@ -8,6 +8,12 @@ const esc = (s) =>
         c
       ],
   );
+const answerDraftKey = () => {
+  let owner = 2166136261;
+  for (const c of TOKEN) owner = Math.imul(owner ^ c.charCodeAt(0), 16777619);
+  const question = S.q.id || encodeURIComponent(S.q.prompt);
+  return `pm_answer_draft:${(owner >>> 0).toString(36)}:${S.today}:${ME}:${question}`;
+};
 const API = (window.PAWMISE_API || "").replace(/\/$/, "");
 let S,
   hold = 0,
@@ -153,6 +159,7 @@ async function act(path, method, body) {
 }
 function rq() {
   const q = S.q;
+  if (q.l[ME]) localStorage.removeItem(answerDraftKey());
   $("#qp").textContent = q.prompt;
   $("#sw").textContent = ME == null ? "" : "you: " + S.names[ME];
   $("#slots").innerHTML = [0, 1]
@@ -163,8 +170,21 @@ function rq() {
         b = `<p class="hand text-2xl leading-6 mt-2 flip">${esc(q.s[k])}</p>${gj(k)}`;
       else if (q.l[k])
         b = `<svg viewBox="0 0 120 70" class="w-24 mx-auto mt-2"><rect x="2" y="2" width="116" height="66" rx="6" fill="#F4DFAE" stroke="#382519" stroke-width="3"/><path d="M4 6l56 36 56-36" fill="none" stroke="#382519" stroke-width="3"/><circle cx="60" cy="42" r="12" fill="#5F9E52" stroke="#382519" stroke-width="3"/><text x="60" y="47" text-anchor="middle" font-size="14" font-weight="800" fill="#FFF3D6">${esc(S.names[k][0] || "?")}</text></svg>`;
-      else if (mine)
-        b = `<textarea id="ta${k}" rows="2" maxlength="280" placeholder="write it, then seal it" class="w-full mt-2 bg-white/60 border-2 border-ink rounded-xl p-2 text-sm outline-none"></textarea><textarea id="tg${k}" rows="1" maxlength="280" placeholder="bonus: guess what they will say" class="w-full mt-2 bg-white/60 border-2 border-ink rounded-xl p-2 text-sm outline-none"></textarea><button data-seal="${k}" class="hand text-xl text-ocean">seal it ↴</button>`;
+      else if (mine) {
+        const draft = localStorage.getItem(answerDraftKey());
+        let text = "",
+          guess = "";
+        try {
+          if (draft) {
+            const saved = JSON.parse(draft);
+            text = typeof saved.text === "string" ? saved.text : "";
+            guess = typeof saved.guess === "string" ? saved.guess : "";
+          }
+        } catch {
+          localStorage.removeItem(answerDraftKey());
+        }
+        b = `<textarea id="ta${k}" rows="2" maxlength="280" placeholder="write it, then seal it" class="w-full mt-2 bg-white/60 border-2 border-ink rounded-xl p-2 text-sm outline-none">${esc(text)}</textarea><textarea id="tg${k}" rows="1" maxlength="280" placeholder="bonus: guess what they will say" class="w-full mt-2 bg-white/60 border-2 border-ink rounded-xl p-2 text-sm outline-none">${esc(guess)}</textarea><div class="flex items-center justify-between gap-2 mt-2"><button data-seal="${k}" class="hand text-xl text-ocean">seal it ↴</button><button type="button" data-clear-draft class="hand text-base opacity-70 underline">clear draft</button></div>`;
+      }
       else b = `<p class="hand text-xl text-ocean mt-2">still writing…</p>`;
       return `<div class="card px-4 py-3 ${k ? "tilt-a" : "tilt-b"}"><span class="hand text-lg"><b data-ren="${k}" class="underline decoration-dotted decoration-ocean">${esc(S.names[k])}</b>${q.l[k] && !q.rev ? " · sealed" : ""}${mine ? " (you)" : ""}</span>${b}</div>`;
     })
@@ -244,6 +264,13 @@ $("#addf").onsubmit = (e) => {
   act("/tasks", "POST", { label: v, exp: +$("#ne").value });
 };
 $("#slots").onclick = (e) => {
+  if (e.target.closest("[data-clear-draft]")) {
+    localStorage.removeItem(answerDraftKey());
+    $("#ta" + ME).value = "";
+    $("#tg" + ME).value = "";
+    toast("draft cleared");
+    return;
+  }
   const j = e.target.dataset.judge;
   if (j != null) return act("/question/judge", "POST", { v: +j });
   const s = e.target.dataset.seal,
@@ -256,12 +283,24 @@ $("#slots").onclick = (e) => {
       slot: +s,
       text: v,
       guess: ($("#tg" + s) || {}).value,
+    }).then((saved) => {
+      if (saved) localStorage.removeItem(answerDraftKey());
     });
   }
   if (r != null && +r === ME) {
     const n = prompt("name", S.names[r]);
     if (n && n.trim()) act("/profile", "POST", { slot: +r, name: n.trim() });
   }
+};
+$("#slots").oninput = () => {
+  if (ME === null || !$("#ta" + ME)) return;
+  localStorage.setItem(
+    answerDraftKey(),
+    JSON.stringify({
+      text: $("#ta" + ME).value,
+      guess: $("#tg" + ME).value,
+    }),
+  );
 };
 $("#brk").onclick = (e) => {
   const r = e.target.getBoundingClientRect();
@@ -295,7 +334,11 @@ $("#pet").onclick = (e) => {
 $$("[data-t]").forEach(
   (b) =>
     (b.onclick = () => {
-      $$("[data-t]").forEach((x) => x.classList.toggle("on", x === b));
+      $$("[data-t]").forEach((x) => {
+        x.classList.toggle("on", x === b);
+        if (x === b) x.setAttribute("aria-current", "page");
+        else x.removeAttribute("aria-current");
+      });
       $$(".pn").forEach((p) =>
         p.classList.toggle("hidden", p.id !== "p-" + b.dataset.t),
       );
@@ -511,7 +554,25 @@ function gate() {
   const o = document.createElement("div");
   o.id = "gate";
   o.className = "fixed inset-0 z-[90] bg-ink grid place-items-center p-6";
-  o.innerHTML = `<div class="card tape px-6 py-8 text-center max-w-sm w-full"><h2 class="hand text-5xl mb-1">Pawmise</h2><p class="text-sm opacity-70 mb-5">create an ID and password, then invite your person. No email needed. Testing is limited to 50 accounts.</p><form id="authf" class="flex flex-col gap-3 text-left"><label id="auth-name-wrap" class="text-sm">Your name<input id="auth-name" maxlength="30" autocomplete="name" required class="w-full mt-1 bg-white/60 border-2 border-ink rounded-xl px-3 py-2 outline-none"></label><label class="text-sm">Preferred ID<input id="auth-id" minlength="3" maxlength="24" autocomplete="username" required pattern="[A-Za-z0-9][A-Za-z0-9._\\x2d]{2,23}" placeholder="letters, numbers, . _ -" class="w-full mt-1 bg-white/60 border-2 border-ink rounded-xl px-3 py-2 outline-none"></label><label class="text-sm">Password<input id="auth-password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required class="w-full mt-1 bg-white/60 border-2 border-ink rounded-xl px-3 py-2 outline-none"></label><p id="auth-error" class="text-sm text-red-700" role="alert"></p><button id="auth-submit" class="bg-ocean text-paper font-extrabold py-3 rounded-xl">create account</button></form><button id="auth-toggle" type="button" class="hand text-lg text-ocean underline mt-4">Already have an ID? Sign in</button></div>`;
+  o.innerHTML = `
+    <div class="card tape px-6 py-8 text-center max-w-sm w-full">
+      <div class="auth-brand">
+        <img src="icon.svg" alt="" class="auth-mark">
+        <div>
+          <h2 class="hand text-5xl mb-1">Pawmise</h2>
+          <p class="auth-tagline">little promises, big love</p>
+        </div>
+      </div>
+      <p class="text-sm opacity-70 mb-5">create an ID and password, then invite your person. No email needed. Testing is limited to 50 accounts.</p>
+      <form id="authf" class="flex flex-col gap-3 text-left">
+        <label id="auth-name-wrap" class="text-sm">Your name<input id="auth-name" maxlength="30" autocomplete="name" required class="w-full mt-1 bg-white/60 border-2 border-ink rounded-xl px-3 py-2 outline-none"></label>
+        <label class="text-sm">Preferred ID<input id="auth-id" minlength="3" maxlength="24" autocomplete="username" required pattern="[A-Za-z0-9][A-Za-z0-9._\\x2d]{2,23}" placeholder="letters, numbers, . _ -" class="w-full mt-1 bg-white/60 border-2 border-ink rounded-xl px-3 py-2 outline-none"></label>
+        <label class="text-sm">Password<input id="auth-password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required class="w-full mt-1 bg-white/60 border-2 border-ink rounded-xl px-3 py-2 outline-none"></label>
+        <p id="auth-error" class="text-sm text-red-700" role="alert"></p>
+        <button id="auth-submit" class="bg-ocean text-paper font-extrabold py-3 rounded-xl">create account</button>
+      </form>
+      <button id="auth-toggle" type="button" class="hand text-lg text-ocean underline mt-4">Already have an ID? Sign in</button>
+    </div>`;
   document.body.appendChild(o);
   let registering = true;
   const setMode = () => {
@@ -962,7 +1023,8 @@ $("#mood").onclick = (e) => {
 const capsulePhotoUrls = new Map(),
   capsulePhotoLoads = new Map(),
   capsulePhotoFailures = new Map();
-let capsulePhotoGeneration = 0;
+let capsulePhotoGeneration = 0,
+  editingCapsuleId = "";
 function clearCapsulePhotos() {
   capsulePhotoGeneration++;
   for (const url of capsulePhotoUrls.values()) URL.revokeObjectURL(url);
@@ -1014,7 +1076,7 @@ async function loadCapsulePhoto(id) {
   }
 }
 function loadCapsulePhotos() {
-  if ($("#p-q").classList.contains("hidden")) return;
+  if (!S || !S.capsules || $("#p-q").classList.contains("hidden")) return;
   for (const x of S.capsules) {
     if (!x.image) continue;
     const image = $("#caps [data-photo='" + x.id + "']");
@@ -1029,7 +1091,7 @@ function rcap() {
       .map(
         (x, i) => {
           const photo = capsulePhotoUrls.get(x.id);
-          return `<div class="card px-4 py-3 ${i % 2 ? "tilt-a" : "tilt-b"}"><div class="flex items-center justify-between"><span class="hand text-lg opacity-70">${x.from === ME ? "you wrote this" : esc(S.names[x.from]) + " wrote this"} · ${x.open ? "opened " + esc(x.date) : "opens " + esc(x.date) + " (" + x.days + " days)"}</span>${x.from === ME ? `<span data-cx="${esc(x.id)}" role="button" tabindex="0" aria-label="delete note" class="px-1 font-bold opacity-50">×</span>` : ""}</div>${x.text != null && x.text ? `<p class="hand text-2xl leading-6 mt-1">${esc(x.text)}</p>` : x.text == null ? '<p class="hand text-xl text-ocean mt-1">sealed until then ♥</p>' : ""}${x.image ? `<img data-photo="${esc(x.id)}" ${photo ? `src="${esc(photo)}"` : ""} alt="Photo from a shared memory" loading="lazy" class="capsule-photo">` : ""}</div>`;
+          return `<div class="card capsule-card px-4 py-3 ${i % 2 ? "tilt-a" : "tilt-b"}"><div class="flex items-center justify-between gap-2"><span class="hand text-lg opacity-70">${x.from === ME ? "you wrote this" : esc(S.names[x.from]) + " wrote this"} · ${x.open ? "opened " + esc(x.date) : "opens " + esc(x.date) + " (" + x.days + " days)"}</span>${x.from === ME && !x.open ? `<span class="flex items-center gap-2"><button type="button" data-ce="${esc(x.id)}" class="hand text-base text-ocean underline">edit</button><button type="button" data-cx="${esc(x.id)}" aria-label="delete note" class="font-bold text-red-700 px-1">×</button></span>` : ""}</div>${x.text != null && x.text ? `<p class="hand text-2xl leading-6 mt-1">${esc(x.text)}</p>` : x.text == null ? '<p class="hand text-xl text-ocean mt-1">sealed until then ♥</p>' : ""}${x.image ? `<img data-photo="${esc(x.id)}" ${photo ? `src="${esc(photo)}"` : ""} alt="Photo from a shared memory" loading="lazy" class="capsule-photo">` : ""}</div>`;
         },
       )
       .join("") ||
@@ -1037,17 +1099,40 @@ function rcap() {
   loadCapsulePhotos();
 }
 $("#caps").onclick = (e) => {
-  const x = e.target.closest("[data-cx]");
-  if (x && confirm("Delete this note?"))
-    act("/capsules/" + x.dataset.cx, "DELETE");
-};
-$("#caps").onkeydown = (e) => {
-  if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-cx]")) {
-    e.preventDefault();
-    e.target.click();
+  const edit = e.target.closest("[data-ce]");
+  if (edit) {
+    const capsule = S.capsules.find((x) => x.id === edit.dataset.ce);
+    if (!capsule || capsule.open || capsule.from !== ME) return;
+    clearCapsulePhotoSelection();
+    editingCapsuleId = capsule.id;
+    $("#ct").value = capsule.text || "";
+    $("#cd").value = capsule.date;
+    $("#cap-remove-saved").checked = false;
+    $("#cap-remove-saved-wrap").classList.toggle("hidden", !capsule.image);
+    $("#cap-edit-note").classList.remove("hidden");
+    $("#cap-submit-label").textContent = "save changes";
+    $("#cap-cancel").classList.remove("hidden");
+    $("#capf").scrollIntoView({ behavior: "smooth", block: "center" });
+    $("#ct").focus({ preventScroll: true });
+    return;
   }
+  const remove = e.target.closest("[data-cx]");
+  if (remove && confirm("Delete this unopened note?"))
+    act("/capsules/" + encodeURIComponent(remove.dataset.cx), "DELETE");
 };
 let capsulePreviewUrl = "";
+function resetCapsuleForm() {
+  editingCapsuleId = "";
+  $("#ct").value = "";
+  $("#cd").value = "";
+  $("#cap-remove-saved").checked = false;
+  $("#cap-remove-saved-wrap").classList.add("hidden");
+  $("#cap-edit-note").classList.add("hidden");
+  $("#cap-submit-label").textContent = "seal";
+  $("#cap-cancel").classList.add("hidden");
+  clearCapsulePhotoSelection();
+}
+$("#cap-cancel").onclick = resetCapsuleForm;
 function clearCapsulePhotoSelection() {
   if (capsulePreviewUrl) URL.revokeObjectURL(capsulePreviewUrl);
   capsulePreviewUrl = "";
@@ -1137,17 +1222,31 @@ $("#capf").onsubmit = async (e) => {
   e.preventDefault();
   const t = $("#ct").value.trim(),
     d = $("#cd").value,
-    file = $("#cap-photo").files[0];
-  if ((!t && !file) || !d)
+    file = $("#cap-photo").files[0],
+    current = S.capsules.find((x) => x.id === editingCapsuleId),
+    keepSavedImage =
+      current &&
+      current.image &&
+      !$("#cap-remove-saved").checked &&
+      !file;
+  if ((!t && !file && !keepSavedImage) || !d)
     return toast("write a note or add a photo, and pick a date");
   const submit = $("#capf button[type=submit]") || $("#capf button");
   submit.disabled = true;
   try {
-    const image = file ? await prepareCapsulePhoto(file) : undefined;
-    if (await act("/capsules", "POST", { text: t, date: d, image })) {
-      $("#ct").value = "";
-      $("#cd").value = "";
-      clearCapsulePhotoSelection();
+    const body = { text: t, date: d };
+    if (file) body.image = await prepareCapsulePhoto(file);
+    else if (editingCapsuleId && $("#cap-remove-saved").checked)
+      body.image = null;
+    const path = editingCapsuleId
+      ? "/capsules/" + encodeURIComponent(editingCapsuleId)
+      : "/capsules";
+    if (await act(path, editingCapsuleId ? "PATCH" : "POST", body)) {
+      if (editingCapsuleId) {
+        clearCapsulePhotos();
+        render();
+      }
+      resetCapsuleForm();
     }
   } catch (error) {
     toast(error.message || "Could not prepare that photo.");

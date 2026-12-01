@@ -15,6 +15,7 @@ test('invite codes are 8 unambiguous characters',()=>{
 test('typed codes are normalised',()=>{const{normCode}=require('../src/logic');assert.equal(normCode(' ab-cd 12jk '),'ABCD12JK');assert.equal(normCode(null),'')});
 
 test("timezone validation rejects junk",()=>{const{validTz}=require("../src/logic");assert.ok(validTz("Asia/Manila"));assert.ok(!validTz("Mars/Olympus"));assert.ok(!validTz(null))});
+test("only the author can change a capsule before it opens",()=>{const{capsuleMutable}=require("../src/logic"),cap={from:0,date:"2026-01-02"};assert.ok(capsuleMutable(cap,0,"2026-01-01"));assert.ok(!capsuleMutable(cap,1,"2026-01-01"));assert.ok(!capsuleMutable(cap,0,"2026-01-02"));assert.ok(!capsuleMutable(cap,0,"2026-01-03"))});
 test("a couple's timezone decides its day inside a request",()=>{
   const{als,day}=require("../src/logic"),t=Date.UTC(2026,0,1,17);process.env.APP_TZ="UTC";
   assert.equal(als.run({tz:"Asia/Manila"},()=>day(t)),"2026-01-02");

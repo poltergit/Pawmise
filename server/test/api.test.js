@@ -29,9 +29,10 @@ test('CORS only allows the configured origin',async()=>{
   assert.match(preflight.headers.get('access-control-allow-headers'),/content-type/i);
   const no=await fetch(base+'/health',{headers:{origin:'http://evil.example'}});assert.equal(no.headers.get('access-control-allow-origin'),null);
 });
-test('only capsule creation accepts the larger image upload body',async()=>{
+test('only capsule image writes accept the larger JSON body',async()=>{
   const body=JSON.stringify({image:'x'.repeat(16000)}),headers={'content-type':'application/json'};
   const capsule=await fetch(base+'/api/v1/capsules',{method:'POST',headers,body});
+  const capsuleEdit=await fetch(base+'/api/v1/capsules/abc',{method:'PATCH',headers,body});
   const task=await fetch(base+'/api/v1/tasks',{method:'POST',headers,body});
-  assert.equal(capsule.status,401);assert.equal(task.status,413);
+  assert.equal(capsule.status,401);assert.equal(capsuleEdit.status,401);assert.equal(task.status,413);
 });
