@@ -87,8 +87,8 @@ Open **http://localhost:3000** in Chrome (not by double-clicking `index.html`). 
 - **Turn features off**: `FLAGS_OFF=capsules,mood,bucket` in `.env`.
 
 ## Putting it online later
-1. API: deploy `server/` to Render, Railway or Fly. Set its environment variables from `server/.env.example`; use `ALLOWED_ORIGIN=https://pawmise.thatdevmichael.me` (plus localhost if you still need local testing). Keep the service awake for reminder and capsule pings.
+1. API: deploy `server/` to Render, Railway or Fly. Set its environment variables from `server/.env.example`. In the API host's settings, set `ALLOWED_ORIGIN` to the exact frontend origin, with no trailing slash: `https://pawmise-client.vercel.app`. Add any custom domain and `http://localhost:3000` (if needed) as comma-separated origins. Keep the service awake for reminder and capsule pings.
 2. Website: deploy `client/` to Vercel. The Vercel project root is `client`; `client/vercel.json` configures the CSS build and static output.
-3. In `client/config.js`, set `PAWMISE_API` to the API host's HTTPS URL. Set the API host's `ALLOWED_ORIGIN` to `https://pawmise.thatdevmichael.me`.
+3. In `client/config.js`, set `PAWMISE_API` to the API host's HTTPS URL. If you add a custom frontend domain, add its exact origin to the API host's `ALLOWED_ORIGIN` too. After changing it, redeploy or restart the API.
 4. In Vercel, open the project **Settings > Domains** and add `pawmise.thatdevmichael.me`. Create the DNS record Vercel shows at your domain's DNS provider; do not guess the CNAME target.
 5. Before sharing with other couples: add a short privacy note (the app stores account IDs, names, and couples' private answers).

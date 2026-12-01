@@ -1,4 +1,4 @@
-process.env.SESSION_SECRET='a'.repeat(40);process.env.ALLOWED_ORIGIN='http://localhost:3000';
+process.env.SESSION_SECRET='a'.repeat(40);process.env.ALLOWED_ORIGIN='http://localhost:3000,https://pawmise-client.vercel.app';
 const test=require('node:test'),assert=require('node:assert'),jwt=require('jsonwebtoken'),app=require('../src/app');
 let srv,base;
 test.before(()=>new Promise(r=>{srv=app.listen(0,()=>{base='http://127.0.0.1:'+srv.address().port;r()})}));
@@ -23,6 +23,10 @@ test('the API refuses callers without a valid token, on v1 and on the legacy ali
 });
 test('CORS only allows the configured origin',async()=>{
   const ok=await fetch(base+'/health',{headers:{origin:'http://localhost:3000'}});assert.equal(ok.headers.get('access-control-allow-origin'),'http://localhost:3000');
+  const preflight=await fetch(base+'/api/v1/auth/login',{method:'OPTIONS',headers:{origin:'https://pawmise-client.vercel.app','access-control-request-method':'POST','access-control-request-headers':'content-type'}});
+  assert.equal(preflight.status,204);
+  assert.equal(preflight.headers.get('access-control-allow-origin'),'https://pawmise-client.vercel.app');
+  assert.match(preflight.headers.get('access-control-allow-headers'),/content-type/i);
   const no=await fetch(base+'/health',{headers:{origin:'http://evil.example'}});assert.equal(no.headers.get('access-control-allow-origin'),null);
 });
 test('only capsule creation accepts the larger image upload body',async()=>{
