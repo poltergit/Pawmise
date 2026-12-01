@@ -60,6 +60,10 @@ test("dates list: anniversary first when it is today, sorted by days",()=>{
   const{datesOf}=require("../src/logic"),l=datesOf({together:"2024-11-23",milestones:[{_id:"a",label:"Trip",date:"2026-12-01",yearly:false}]},"2026-11-23");
   assert.equal(l[0].kind,"together");assert.equal(l[0].days,0);assert.equal(l[0].years,2);assert.equal(l[1].label,"Trip");assert.equal(l[1].days,8);
 });
+test("past one-off milestones stay available to edit or delete",()=>{
+  const{datesOf}=require("../src/logic"),l=datesOf({milestones:[{_id:"old",label:"Old trip",date:"2026-11-20",yearly:false},{_id:"next",label:"Next trip",date:"2026-12-01",yearly:false}]},"2026-11-23");
+  assert.equal(l[0].id,"next");assert.equal(l[1].id,"old");assert.equal(l[1].passed,true);
+});
 test("achievements derive from stats",()=>{
   const{achievementsOf}=require("../src/logic"),z={level:1,bestStreak:0,revealed:0,nailed:0,goalsWon:0,owned:0,redeemed:0,dates:0};
   assert.ok(achievementsOf(z).every(a=>!a.done));
@@ -81,8 +85,12 @@ test("locked capsule text and photos are hidden from the recipient only",()=>{
 });
 test("mood stays sealed until both have checked in, and resets daily",()=>{
   const{moodView:m}=require("../src/logic"),mo={day:"d1",m:[{v:"calm",note:"n",set:true},{set:false}]};
-  assert.deepEqual(m(mo,"d1"),{set:[true,false],rev:false,m:[]});assert.deepEqual(m(mo,"d2"),{set:[false,false],rev:false,m:[]});
-  mo.m[1]={v:"low",note:"",set:true};assert.deepEqual(m(mo,"d1").m,[{v:"calm",note:"n"},{v:"low",note:""}]);assert.equal(m(undefined,"d1").rev,false);
+  assert.deepEqual(m(mo,"d1",0),{set:[true,false],rev:false,m:[],mine:{v:"calm",note:"n"},canEdit:true});
+  assert.deepEqual(m(mo,"d1",1),{set:[true,false],rev:false,m:[],mine:null,canEdit:false});
+  assert.deepEqual(m(mo,"d2",0),{set:[false,false],rev:false,m:[],mine:null,canEdit:false});
+  mo.m[1]={v:"low",note:"",set:true};
+  assert.deepEqual(m(mo,"d1",0).m,[{v:"calm",note:"n"},{v:"low",note:""}]);
+  assert.equal(m(mo,"d1",0).canEdit,false);assert.equal(m(undefined,"d1",0).rev,false);
 });
 test("an erase request is open for 7 days only",()=>{
   const{eraseOpen:o}=require("../src/logic"),now=Date.UTC(2026,5,10);

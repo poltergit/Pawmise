@@ -43,7 +43,8 @@ const nextOccurrence=(date,today,yearly)=>{
   return{days:daysBetween(today,t),years:yr-y};
 };
 const datesOf=(o,today)=>[...(o.together?[{id:'t',kind:'together',label:'Our anniversary',date:o.together,yearly:true}]:[]),...(o.milestones||[]).map(x=>({id:String(x._id),kind:'custom',label:x.label,date:x.date,yearly:!!x.yearly}))]
-  .map(i=>({...i,...nextOccurrence(i.date,today,i.yearly)})).filter(i=>i.days!=null).sort((a,b)=>a.days-b.days);
+  .flatMap(i=>{const next=nextOccurrence(i.date,today,i.yearly);if(next)return[{...i,...next}];return!i.yearly&&okDate(i.date)&&i.date<today?[{...i,days:null,years:0,passed:true}]:[]})
+  .sort((a,b)=>a.days==null?b.days==null?0:1:b.days==null?-1:a.days-b.days);
 const weekKey=today=>{const t=new Date(today+'T00:00:00Z');t.setUTCDate(t.getUTCDate()-(t.getUTCDay()+6)%7);return t.toISOString().slice(0,10)}; // Monday
 const goalOf=(o,today)=>{const g=o.goal||{},wk=weekKey(today);return{week:wk,target:g.target||7,done:g.week===wk?g.done||0:0,claimed:g.week===wk&&!!g.claimed,bonus:GOAL_BONUS}};
 Object.assign(module.exports,{GOAL_BONUS,okDate,nextOccurrence,datesOf,weekKey,goalOf});
@@ -71,7 +72,7 @@ Object.assign(module.exports,{pickCat});
 
 // ---- daily mood check-in (sealed until both have checked in) and time-capsule notes (sealed until their date)
 const MOODS=['calm','happy','tired','stressed','low'];
-const moodView=(mo,d)=>{const m=mo&&mo.day===d?mo.m||[]:[],set=[0,1].map(i=>!!(m[i]&&m[i].set)),rev=set[0]&&set[1];return{set,rev,m:rev?m.map(x=>({v:x.v,note:x.note||''})):[]}};
+const moodView=(mo,d,me)=>{const m=mo&&mo.day===d?mo.m||[]:[],set=[0,1].map(i=>!!(m[i]&&m[i].set)),rev=set[0]&&set[1],mine=(me===0||me===1)&&set[me]?{v:m[me].v,note:m[me].note||''}:null;return{set,rev,m:rev?m.map(x=>({v:x.v,note:x.note||''})):[],mine,canEdit:!!(mine&&!set[1-me])}};
 // locked text is only ever sent to the person who wrote it
 const capsulesView=(list,d,me)=>(list||[]).map(x=>{const open=x.date<=d,visible=open||x.from===me;return{id:String(x._id),from:x.from,date:x.date,open,days:open?0:daysBetween(d,x.date),text:visible?x.text:null,image:visible&&!!(x.hasImage||x.image)}}).sort((a,b)=>a.open-b.open||a.days-b.days);
 const capsuleMutable=(x,slot,today)=>!!(x&&x.from===slot&&x.date>today);

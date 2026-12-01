@@ -3,6 +3,7 @@ Things only you can do (they need real accounts, devices and ears). Tick each; s
 
 ## 0. Setup
 - [ ] Server running, `pawmise api up` in the log. `npm test` in `server` and `node --test` in `client` pass.
+- [ ] On a push or pull request, the GitHub Actions server tests (including throwaway-Mongo integration tests), client tests, and CSS build all pass.
 - [ ] Create two test accounts with different IDs and passwords.
 
 ## 1. Pairing (two accounts, two phones)
@@ -10,7 +11,8 @@ Things only you can do (they need real accounts, devices and ears). Tick each; s
 - [ ] Reusing the code (third account, or A's old code) fails. A wrong code fails with a clear message.
 - [ ] Blind reveal: A seals an answer + guess. On B, open the network tab: `/state` must NOT contain A's answer or guess. B seals; break the seals: both show; judge a guess; nailed = +10 EXP once.
 - [ ] Answer draft: type an answer and guess, refresh before sealing, and confirm the same phone/slot restores them; clear draft removes both. The other phone/slot must not see the local draft. Sealing still hides the answer from `/state` until reveal.
-- [ ] Mood: A checks in, B sees only "A has checked in"; after B picks, both moods show; +10 EXP once.
+- [ ] Mood: A checks in; A can edit or clear the private mood and note while B has not submitted. B sees only "A has checked in". After B picks, both moods show, edit/clear controls disappear, and +10 EXP is awarded only once.
+- [ ] Text controls: edit/delete an unfinished task, future or past milestone, unfinished bucket item, and an unredeemed custom coupon; confirm completed tasks/items, redeemed coupons, and sealed answers cannot be changed.
 - [ ] Capsule: A writes a note and attaches a photo for tomorrow. B sees "sealed until then"; neither text nor photo is present in `/state` or the image endpoint before opening. The author can see their own photo. After the date, B can load it and it appears in an authorized backup. Also try a photo over the limit and a photo-only capsule.
 - [ ] Capsule editing: before opening, A can edit its text/date or replace/remove its photo and delete it; B cannot edit/delete A's note. Once the opening date arrives, neither edit nor delete is offered and the API refuses changes.
 
@@ -20,14 +22,15 @@ Things only you can do (they need real accounts, devices and ears). Tick each; s
 - [ ] Tap "buy" twice fast on a wardrobe item: charged once.
 
 ## 3. Push (real iPhone)
+- [ ] In Settings, tap **Install Pawmise** in Chrome when the native prompt is available. If it is not, confirm the Chrome menu instructions and help link are clear. After install, the install action reports the installed state.
 - [ ] iPhone: Share > Add to Home Screen, open from the icon, tap *notify me*, allow. Partner's task completion arrives as a notification with the app closed.
 - [ ] Streak reminder: enable it, set the hour to the next hour, leave a live streak undone: one push at that hour, none after.
 
 ## 4. Look and feel (real browsers: Chrome, Safari iPhone, Android Chrome, Firefox)
 - [ ] With WebGL enabled, the shipped rigged retriever loads, stays centered in the park, wags its tail, idles, reacts to a tap, and uses the level-up / long-absence animations. Check each wearable on the model. The same model scales through current levels until the stage-specific models are added. With WebGL blocked or the model unavailable, it falls back to the animated SVG dog.
-- [ ] Tilt follows the pointer (desktop) or the phone (tap the habitat once to allow motion on iOS). Scroll cards swing in (Chrome/Safari 26+). Reduced-motion setting turns it all off.
+- [ ] Tilt follows the pointer (desktop) or the phone (tap the habitat once to allow motion on iOS). Tab changes transition smoothly; scroll cards rise subtly where supported. Reduced-motion turns transitions and animation off.
 - [ ] Icons: Android install prompt offers Pawmise with the right icon; iPhone home screen icon looks right.
-- [ ] Cards render without overflow at 360px width: goal, dates, bucket list, recap, trophies, mood, question controls, capsules, wardrobe.
+- [ ] No horizontal overflow at 320px or 360px widths. Cards render cleanly: goal, dates, bucket list, recap, trophies, mood, question controls, capsules, wardrobe.
 - [ ] Desktop layout uses the companion/pet area beside the active page; the four-item navigation switches Today, Ask, Rewards and Settings, and account actions are in Settings.
 
 ## 5. Sound
@@ -61,3 +64,14 @@ Things only you can do (they need real accounts, devices and ears). Tick each; s
 - [ ] *report a problem*: a short message is stored; find it in Atlas under the `feedbacks` collection. Under 5 characters is refused.
 - [ ] *text size* cycles normal/large/extra large and everything stays readable at 360px width; *font: plain* swaps the handwriting for a plain font. With a screen reader the pet's line and toasts are announced.
 - [ ] With the AI key set, questions that contain a link, a banned topic, or no question mark never reach you (look for `ai fallback: output failed the checks` in the log).
+
+## 11. Shared home, story, and recovery
+- [ ] Today shows one next task, today's question/check-in, the next important date, and any capsule waiting to open. Quick-add actions are reachable without leaving the home base.
+- [ ] In *our story*, search and filter opened capsules, answered questions, milestones, and completed bucket-list items. Sealed questions/answers stay absent; after reveal, both answers appear. Pin a favorite and confirm it remains in the full timeline when **favorites only** is unchecked; filter to favorites, then reload and confirm the pin persists.
+- [ ] Delete an editable item and use **Undo** before its brief window closes; confirm it returns once. Let the window expire and confirm Undo is no longer offered. Answer drafts survive refresh on that device and can be cleared before sealing.
+- [ ] Complete a promise, redeem a coupon, and open a capsule: each gets gentle feedback without exposing private text. Repeat with reduced motion enabled; decorative movement is absent.
+- [ ] With the API unavailable, the sign-in screen explains the connection problem and offers **Retry** instead of waiting indefinitely. Restore the API and retry. While signed in, verify the offline banner and recovery action, and confirm queued work is not duplicated after reconnect.
+- [ ] Sign into the same pair on two separate browsers. A shared change appears on the other browser promptly; if the live connection is unavailable, polling still catches it.
+- [ ] Configure an administrator and open the admin view: it shows aggregate counts only, without names, answers, capsule text, or other identifying details. A regular account cannot access it.
+- [ ] Pair with a friend or family member: onboarding, questions, check-ins, task packs, and notifications make sense without assuming a romantic relationship.
+- [ ] **Report a problem**, text-size/font controls, pet/toast announcements, keyboard navigation, visible focus, and reduced-motion behavior work at desktop and mobile widths.

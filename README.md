@@ -1,7 +1,7 @@
 # Pawmise
 > **New here? Start with GETTING-STARTED.md** (step by step, Windows-first), then TESTING.md.
 
-Private couple's pet app. Static frontend (Vercel or Netlify) + Express/MongoDB API. The Gemini key never leaves the server.
+Private shared-pet app for any two people who want to build caring rituals together, not only romantic couples. Static frontend (Vercel or Netlify) + Express/MongoDB API. The Gemini key never leaves the server.
 
 The app is organized around four tabs: Today, Ask, Rewards, and Settings. The companion stays visible beside the active section on desktop and above it on mobile.
 
@@ -22,22 +22,26 @@ Create an account with a name, unique ID, and password. The first person gets a 
 2. Frontend: set `client/config.js` to the deployed API URL, then deploy `client/` to Vercel or Netlify. Vercel settings are in `client/vercel.json`; add your custom domain in Vercel project settings.
 
 ## API (all under `/api`, header `Authorization: Bearer <session token>`)
-`GET /state` · `POST /tasks` · `DELETE /tasks/:id` · `POST /tasks/:id/complete` · `POST /question/answer {slot,text}` · `POST /question/reveal` · `POST /question/next` (AI, 10/hr) · `GET /history` (memory book) · `POST /tasks/:id/complete {slot}` · `POST /profile {petName|reroll|slot,name}`
-Stash: `POST /coupons {label,cost}` · `DELETE /coupons/:id` · `POST /coupons/:id/redeem` · `POST /stash/:id/use`
+`GET /state` · `POST /tasks` · `PATCH/DELETE /tasks/:id` · `POST /tasks/:id/complete` · `POST /question/answer {slot,text}` · `POST /question/reveal` · `POST /question/next` (AI, 10/hr) · `GET /history` (memory book) · `GET /story` and `POST /story/:key/pin` · `POST /undo` · `GET /events` (authenticated live-change signals) · `PATCH/DELETE /bucket/:id` · `POST /milestones` · `PATCH/DELETE /milestones/:id` · `POST/PATCH/DELETE /mood` · `POST /profile {petName|reroll|slot,name}`
+Stash: `POST /coupons` · `PATCH/DELETE /coupons/:id` · `POST /coupons/:id/redeem` · `POST /stash/:id/use`
 Every EXP point earned is also spendable currency (the wallet); redeeming a coupon spends it atomically and never lowers the pet's level.
-Every route returns the full state. EXP, levels, streaks and the blind reveal are computed server-side; answers are not sent to the client until revealed.
+Most state-changing routes return refreshed state; story and admin endpoints return resource-specific payloads. EXP, levels, streaks and the blind reveal are computed server-side; answers are not sent to the client until revealed.
 
 ## Two phones
-You only ever see your own answer box; your partner's shows `still writing…` or a sealed envelope. Phones sync every 15s and when the tab regains focus. EXP, streak and bonus updates are atomic on the server.
+You only ever see your own answer box; the other person's shows `still writing…` or a sealed envelope. Changes use an authenticated live-update stream, with 15-second polling and focus refresh as fallbacks. EXP, streak and bonus updates are atomic on the server.
 
 ## Also included
-- **Install + offline shell:** `manifest.json` + `sw.js` (network-first shell cache). Add to home screen on Android/iOS. Note: icon is SVG; add 192/512 PNGs to the manifest if your browser wants them for the install prompt.
+- **Today and Our story:** Today highlights the next shared action and key moments. Search and filter opened capsules, answered questions, milestones and completed bucket-list items; pin favorites to keep them close.
+- **Safer edits:** deletions of editable items offer a brief Undo, and unsealed answer drafts autosave on that device.
+- **Gentle celebrations and recovery:** small, reduced-motion-aware celebrations mark meaningful moments. Clear connection status and Retry controls explain when the API is unavailable.
+- **Install + offline shell:** `manifest.json` + `sw.js` (network-first shell cache). In Settings, use **Install Pawmise** when Chrome offers the native prompt, or follow the Chrome install help link; on iOS use Share → Add to Home Screen. SVG and 192/512 PNG icons are included.
 - **Push pings:** `npx web-push generate-vapid-keys`, set `VAPID_*`, deploy, then each partner taps *notify me* once. You get pinged when your partner finishes a task, seals an answer or breaks the seals. iOS needs the app added to the home screen first.
-- **Editable tasks:** ✎ edits label + EXP, × deletes, any unfinished task. Finished tasks are locked.
-- **Tests:** `cd server && npm test` (day/timezone/EXP/fallback-question logic).
+- **Editable text:** unfinished tasks, dates/milestones, unfinished bucket items, custom coupons before redemption, your mood check-in before your partner submits, unopened capsules, and unsealed answer drafts can be edited or cleared. Completed/redeemed/opened/revealed content stays locked; sealed answers remain immutable.
+- **Tests and CI:** `cd server && npm test` runs the server unit and throwaway-MongoDB integration tests; `cd client && npm test` runs client tests. GitHub Actions runs both suites and the CSS build on pushes and pull requests.
+- **Anonymous admin metrics:** set `ADMIN_USER_IDS` to a comma-separated list of administrator MongoDB user IDs. Only aggregate counts are returned; with no allowlisted IDs, no account has access.
 
 ## 3D layer
-The pet lives in a sunny illustrated dog park with a doghouse, grass and a tennis ball. The habitat tilts with the pointer or phone gyro; tabs turn like pages; revealed answers flip over; cards swing up out of depth as you scroll (needs CSS scroll-driven animations: Chrome, Edge, Safari 26+; elsewhere cards just appear flat); confetti tumbles in 3D. Decorative motion respects `prefers-reduced-motion`.
+The pet lives in a sunny illustrated dog park with a doghouse, grass and a tennis ball. The habitat tilts with the pointer or phone gyro; supported browsers crossfade tabs with View Transitions, revealed answers flip over, and cards rise gently as you scroll (CSS scroll-driven animations); confetti tumbles in 3D. Motion has a reduced-motion fallback.
 
 ## Coupons and backup
 A coupon is a promise: whoever creates it can't cash it in, their partner can, and the creator gets pinged. Built-in coupons are open to either of you. The Rewards tab holds coupons, wardrobe, weekly recap and trophies. *Download a backup* is in Settings; unrevealed answers are never included.
@@ -72,11 +76,11 @@ Loads when you open the tab: tasks done this week, questions opened, guesses nai
 
 ## Question settings, bucket list, sound
 - **Questions:** *light / mixed / deep* sets the category of the NEXT questions (mixed leans light). *like* / *meh* rate the current question per person; those thumbs on past questions (never your answers) are sent to the AI as taste hints. *skip this one* works only while nothing is sealed; skip and "another question" share one limit of 10 per hour per couple.
-- **Bucket list (Tasks tab):** up to 30 shared things to do. Ticking one off is permanent and pays +20 EXP once; unfinished ones can be removed.
+- **Bucket list (Tasks tab):** up to 30 shared things to do. Ticking one off is permanent and pays +20 EXP once; unfinished ones can be edited or removed.
 - **Sound (Settings tab):** off by default; soft chimes on task, boop and level-up, generated with WebAudio (no audio files).
 
 ## Mood check-in and time capsules (Ask tab)
-- **Mood:** each of you picks calm / happy / tired / stressed / low (plus an optional one-liner) once a day. Nothing shows until both are in, then both appear together. +10 EXP once a day when both have checked in. Mood data is left out of backups.
+- **Mood:** each of you picks calm / happy / tired / stressed / low (plus an optional one-liner) once a day. Nothing shows to your partner until both are in, then both appear together. You can edit or clear your own check-in before your partner submits. +10 EXP once a day when both have checked in. Mood data is left out of backups.
 - **Time capsules:** write a note or attach a photo that opens on a future date (up to 5 years, max 20). The author can edit or delete an unopened capsule; opened capsules are read-only. Photos are resized to at most 250 KB and stored with the capsule. Before it opens, neither the note text nor photo is sent to the recipient; on the day, a background check pings them once. Backups only include unlocked notes and your own.
 - **Answer drafts:** an unsealed answer and guess are saved only in that browser, can be edited or cleared before sealing, and are removed after a successful seal. Sealed answers remain immutable and hidden until both partners reveal them.
 

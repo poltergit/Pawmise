@@ -68,7 +68,7 @@ const guard=async(q,s,n)=>{
     const m=/^Bearer (.+)$/.exec(q.get('authorization')||'');if(!m)throw new Error('no token');
     const p=jwt.verify(m[1],process.env.SESSION_SECRET,{algorithms:['HS256']}),u=await User.findById(p.uid);
     if(!u||(p.tv||0)!==(u.tokenVersion||0))throw new Error('no user, or signed out everywhere');
-    q.user=u;q.cid=u.coupleId;q.slot=u.slot;
+    q.user=u;q.cid=u.coupleId;q.slot=u.slot;q.sessionId=crypto.createHash('sha256').update(m[1]).digest('hex');
     const c=await Couple.findById(u.coupleId).select('tz');
     als.run({tz:(c&&c.tz)||undefined},n);
   }catch(e){s.status(401).json({error:'unauthorized'})}
